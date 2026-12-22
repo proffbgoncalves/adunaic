@@ -25,7 +25,7 @@ A linguagem **Adûnaic** é uma linguagem de programação inspirada na língua 
 
 > é importante dizer que existem dois Lexer, com e sem acentos. Isso decorre de um problema na hora de testar, onde o programa não compila os acentos corretamente sem configuração prévia.
 > 
-> Essas configurações serão estudadas e repassadas assim que entendidas 100%
+> O parser desta versão usa o lexer com acentos. A versão sem acentos está preservada em `src/main/resources/grammars/AdunaicLexerSemAcento.g4` como referência; ela não é compilada junto porque declara o mesmo nome de gramática (`AdunaicLexer`).
 
 | Token | Palavra em Adûnaic | Significado / Equivalente em C/Java | Raiz / Etimologia |
 |---|---|---|---|

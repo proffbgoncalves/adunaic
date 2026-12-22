@@ -245,7 +245,9 @@ public class ASTBuilder extends AdunaicParserBaseVisitor<No> {
         return new Retorno(valor);
     }
 
-    // Expressões
+    // Expressões 
+
+    // Essa parte aqui é complexa, pedi ajuda:
     // Cada nível da gramática alterna operando e operador: o operador
     // de índice i fica entre o filho i-1 e o filho i+1.
     private Expressao dobra(ParserRuleContext ctx) {
