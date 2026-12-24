@@ -1,0 +1,15 @@
+târik avaliacao;
+nâd notaMinima: nûm-phaz = 6.0;
+
+gâth aprovado(nota: nûm-phaz) -> bân {
+    akhô nota >= notaMinima;
+};
+
+ôr {
+    nâ nota: nûm-phaz = 8.5;
+    kî (aprovado(nota)) {
+        phazâ("Aluno aprovado");
+    } ukî {
+        phazâ("Aluno reprovado");
+    }
+}

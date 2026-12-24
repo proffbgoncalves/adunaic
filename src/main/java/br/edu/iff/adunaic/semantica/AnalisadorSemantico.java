@@ -28,6 +28,11 @@ public class AnalisadorSemantico {
     private String retornoEsperado = VAZIO;
     private boolean achouRetorno = false;
     private int nivelLaco = 0;
+    private final Anotacoes anotacoes = new Anotacoes();
+
+    public Anotacoes anotacoes() {
+        return anotacoes;
+    }
 
     public List<String> analisar(Programa programa) {
 
@@ -123,8 +128,10 @@ public class AnalisadorSemantico {
 
 
     // Declarações
-    private void declarar(String nome, Categoria categoria, String tipo, List<String> parametros) {
-        if (!escopo.declarar(new Simbolo(nome, categoria, tipo, parametros))) {
+    private void declarar(No no, String nome, Categoria categoria, String tipo, List<String> parametros) {
+        Simbolo simbolo = new Simbolo(nome, categoria, tipo, parametros);
+        anotacoes.definirSimbolo(no, simbolo);
+        if (!escopo.declarar(simbolo)) {
             erro("'" + nome + "' já foi declarado neste escopo");
         }
     }
@@ -158,19 +165,19 @@ public class AnalisadorSemantico {
 
     private void registrarFuncao(Funcao f) {
         contexto = "função " + f.nome();
-        declarar(f.nome(), Categoria.FUNCAO, tipoDe(f.retorno()), tiposDosParametros(f.parametros()));
+        declarar(f, f.nome(), Categoria.FUNCAO, tipoDe(f.retorno()), tiposDosParametros(f.parametros()));
     }
 
     private void registrarProcedimento(Procedimento p) {
         contexto = "procedimento " + p.nome();
-        declarar(p.nome(), Categoria.PROCEDIMENTO, VAZIO, tiposDosParametros(p.parametros()));
+        declarar(p, p.nome(), Categoria.PROCEDIMENTO, VAZIO, tiposDosParametros(p.parametros()));
     }
 
     private void constante(Constante c) {
         contexto = "constante " + c.nome();
         String tipo = tipoDe(c.tipo());
         exigir(tipo, expressao(c.valor()), "valor da constante");
-        declarar(c.nome(), Categoria.CONSTANTE, tipo, List.of());
+        declarar(c, c.nome(), Categoria.CONSTANTE, tipo, List.of());
     }
 
     private void variavel(Variavel v) {
@@ -178,7 +185,7 @@ public class AnalisadorSemantico {
         if (v.inicializador().isPresent()) {
             exigir(tipo, expressao(v.inicializador().get()), "valor inicial de '" + v.nome() + "'");
         }
-        declarar(v.nome(), Categoria.VARIAVEL, tipo, List.of());
+        declarar(v, v.nome(), Categoria.VARIAVEL, tipo, List.of());
     }
 
     // Chegou a ajuda:
@@ -203,7 +210,7 @@ public class AnalisadorSemantico {
         Escopo anterior = escopo;
         escopo = new Escopo(anterior);
         for (Parametro p : parametros) {
-            declarar(p.nome(), Categoria.PARAMETRO, tipoDe(p.tipo()), List.of());
+            declarar(p, p.nome(), Categoria.PARAMETRO, tipoDe(p.tipo()), List.of());
         }
         for (Comando c : corpo.comandos()) {
             comando(c);
@@ -275,11 +282,13 @@ public class AnalisadorSemantico {
 
     private void atribuicao(Atribuicao a) {
         String alvo = referencia(a.alvo(), true);
+        anotacoes.definirTipo(a.alvo(), alvo);
         exigir(alvo, expressao(a.valor()), "atribuição a '" + a.alvo().nome() + "'");
     }
 
     private void leitura(Leitura l) {
         String tipo = referencia(l.alvo(), true);
+        anotacoes.definirTipo(l.alvo(), tipo);
         if (!tipo.equals(ERRO) && !primitivo(tipo)) {
             erro("katha só lê tipos simples, mas '" + l.alvo().nome() + "' é " + tipo);
         }
@@ -308,11 +317,12 @@ public class AnalisadorSemantico {
 
         Simbolo existente = anterior.resolver(p.variavel());
         if (existente == null) {
-            declarar(p.variavel(), Categoria.VARIAVEL, INT, List.of());
+            declarar(p, p.variavel(), Categoria.VARIAVEL, INT, List.of());
         } else if (existente.categoria() == Categoria.CONSTANTE || !existente.tipo().equals(INT)) {
             erro("a variável do laço '" + p.variavel() + "' deve ser uma variável nûm");
         }
 
+        anotacoes.definirSimbolo(p, escopo.resolver(p.variavel()));
         exigir(INT, expressao(p.inicio()), "início do laço an");
         exigir(INT, expressao(p.fim()), "fim do laço an");
         if (p.passo().isPresent()) {
@@ -341,6 +351,12 @@ public class AnalisadorSemantico {
 
     // Expressão
     private String expressao(Expressao e) {
+        String tipo = calcularTipo(e);
+        anotacoes.definirTipo(e, tipo);
+        return tipo;
+    }
+
+    private String calcularTipo(Expressao e) {
         if (e instanceof Literal l) {
             return tipoLiteral(l);
         }
@@ -438,6 +454,7 @@ public class AnalisadorSemantico {
             erro("'" + r.nome() + "' é constante e não pode receber valor");
         }
 
+        anotacoes.definirSimbolo(r, s);
         String tipo = s.tipo();
         if (!r.indices().isEmpty()) {
             tipo = indexar(r, tipo);
@@ -492,6 +509,7 @@ public class AnalisadorSemantico {
         if (!s.chamavel()) {
             return erro("'" + c.nome() + "' não é função nem procedimento");
         }
+        anotacoes.definirSimbolo(c, s);
         if (s.categoria() == Categoria.PROCEDIMENTO && !comoComando) {
             return erro("o procedimento '" + c.nome() + "' não devolve valor");
         }
